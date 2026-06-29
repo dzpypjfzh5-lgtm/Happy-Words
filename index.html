@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff7f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a0d16" media="(prefers-color-scheme: dark)">
+<title>Cat&rsquo;s Wordle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* ---- Sunset palette (cosy books · golden hour · good vibes) ---- */
+    --bg-radial-1: #ffd9b0;
+    --bg-radial-2: #ffc7d6;
+    --bg-grad-1: #fff7f0;
+    --bg-grad-2: #ffe6d5;
+    --bg-card: rgba(255, 252, 248, 0.80);
+    --text: #3a2620;
+    --title: #e1543b;
+    --title-2: #f0772d;
+    --subtitle: #c08a78;
+    --cell-border: #e2cdbf;
+    --cell-border-filled: #b89684;
+    --cell-bg: #fffdfb;
+    --cell-text: #2a1a14;
+    --key-bg: #ecd6c6;
+    --key-bg-hover: #e2c6b2;
+    --key-text: #2a1a14;
+    --correct: #6aaa64;
+    --present: #e0a93b;
+    --absent: #9a8579;
+    --tile-text: #ffffff;
+    --accent-grad-1: #ff7e5f;
+    --accent-grad-2: #f59e0b;
+    --shadow: rgba(224, 120, 70, 0.22);
+    --modal-overlay: rgba(60, 24, 14, 0.45);
+    --modal-bg: rgba(255, 250, 245, 0.96);
+    --bar-bg: #f3ddcb;
+    --icon-hover: rgba(225, 84, 59, 0.12);
+    --chip-bg: rgba(225, 84, 59, 0.10);
+    --accent-shadow: rgba(245, 158, 11, 0.34);
+  }
+
+  :root[data-theme="dark"] {
+    /* ---- Dusk: deep plum night after the sun goes down ---- */
+    --bg-radial-1: #4a1d2e;
+    --bg-radial-2: #3a1c33;
+    --bg-grad-1: #1a0d16;
+    --bg-grad-2: #25101c;
+    --bg-card: rgba(48, 26, 36, 0.80);
+    --text: #f7e7dd;
+    --title: #ff9e7a;
+    --title-2: #ffba8a;
+    --subtitle: #d7a594;
+    --cell-border: #4a3038;
+    --cell-border-filled: #7a5560;
+    --cell-bg: rgba(255, 255, 255, 0.04);
+    --cell-text: #f7e7dd;
+    --key-bg: #4a2c38;
+    --key-bg-hover: #5c3a48;
+    --key-text: #f7e7dd;
+    --correct: #538d4e;
+    --present: #c79a3b;
+    --absent: #4a3a3c;
+    --tile-text: #ffffff;
+    --shadow: rgba(0, 0, 0, 0.55);
+    --modal-overlay: rgba(0, 0, 0, 0.62);
+    --modal-bg: rgba(48, 26, 38, 0.96);
+    --bar-bg: #4a2c38;
+    --icon-hover: rgba(255, 158, 122, 0.15);
+    --chip-bg: rgba(255, 158, 122, 0.12);
+    --accent-shadow: rgba(255, 126, 95, 0.40);
+  }
+
+  * { box-sizing: border-box; }
+  html {
+    overflow-x: hidden;
+  }
+  html, body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  body {
+    /* Vertical scroll is allowed as a safety net so the keyboard is always
+       reachable on short screens; horizontal scroll is suppressed above. */
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    background:
+      radial-gradient(ellipse at 20% 0%, var(--bg-radial-1) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 100%, var(--bg-radial-2) 0%, transparent 60%),
+      linear-gradient(180deg, var(--bg-grad-1) 0%, var(--bg-grad-2) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    color: var(--text);
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+
+  .flower-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  .game {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 780px;
+    background: var(--bg-card);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 22px;
+    padding: 22px 26px 20px;
+    box-shadow: 0 14px 50px var(--shadow);
+    text-align: center;
+    transition: background 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  /* ---- Top bar ---- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 4px;
+  }
+  .topbar h1 {
+    flex: 1 1 280px;
+    text-align: center;
+    margin: 0;
+    font-family: 'Dancing Script', 'Segoe Script', 'Brush Script MT', cursive;
+    font-size: clamp(38px, 5.2vw, 66px);
+    line-height: 1.05;
+    font-weight: 700;
+    color: var(--title);
+    text-shadow: 0 2px 10px var(--shadow);
+  }
+  .action-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .pill-btn, .pill-ghost {
+    border: none;
+    border-radius: 999px;
+    padding: 11px 20px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    touch-action: manipulation;
+    transition: transform 0.1s, box-shadow 0.15s, background 0.15s;
+  }
+  .pill-btn {
+    background: linear-gradient(135deg, var(--accent-grad-1), var(--accent-grad-2));
+    color: #fff;
+    box-shadow: 0 4px 14px var(--accent-shadow);
+  }
+  .pill-btn:hover { box-shadow: 0 6px 20px var(--accent-shadow); }
+  .pill-ghost {
+    background: transparent;
+    color: var(--title);
+    border: 2px solid var(--title-2);
+  }
+  .pill-ghost:hover { background: var(--icon-hover); }
+  .pill-btn:active, .pill-ghost:active { transform: scale(0.97); }
+  .pill-btn svg, .pill-ghost svg { display: block; }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    color: var(--title);
+    cursor: pointer;
+    padding: 0;
+    border-radius: 50%;
+    touch-action: manipulation;
+    transition: background 0.12s, transform 0.05s;
+    font-family: inherit;
+  }
+  .icon-btn:hover { background: var(--icon-hover); }
+  .icon-btn:active { transform: scale(0.92); }
+  .icon-btn svg { display: block; }
+  :root[data-theme="dark"] .icon-sun  { display: block; }
+  :root[data-theme="dark"] .icon-moon { display: none; }
+  :root:not([data-theme="dark"]) .icon-sun  { display: none; }
+  :root:not([data-theme="dark"]) .icon-moon { display: block; }
+
+  .subtitle {
+    margin: 2px 0 10px;
+    font-size: 15px;
+    color: var(--subtitle);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  #message {
+    height: 24px;
+    font-size: 16px;
+    color: var(--title);
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+
+  #board {
+    display: grid;
+    grid-template-rows: repeat(6, 1fr);
+    gap: 8px;
+    margin: 0 auto 16px;
+    width: 100%;
+    max-width: 520px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+  .cell {
+    aspect-ratio: 1 / 1;
+    border: 2px solid var(--cell-border);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(28px, 6.2vw, 54px);
+    font-weight: 700;
+    text-transform: uppercase;
+    background: var(--cell-bg);
+    color: var(--cell-text);
+    transition: border-color 0.12s, transform 0.1s, background 0.3s ease;
+  }
+  .cell.filled {
+    border-color: var(--cell-border-filled);
+    animation: pop 0.12s ease;
+  }
+  @keyframes pop { 50% { transform: scale(1.08); } }
+  .cell.flip { animation: flip 0.5s ease forwards; }
+  @keyframes flip {
+    0%   { transform: rotateX(0); }
+    50%  { transform: rotateX(90deg); }
+    100% { transform: rotateX(0); }
+  }
+  .cell.correct { background: var(--correct); border-color: var(--correct); color: var(--tile-text); }
+  .cell.present { background: var(--present); border-color: var(--present); color: var(--tile-text); }
+  .cell.absent  { background: var(--absent);  border-color: var(--absent);  color: var(--tile-text); }
+
+  .row.shake { animation: shake 0.5s; }
+  @keyframes shake {
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-6px); }
+    40%, 60% { transform: translateX(6px); }
+  }
+
+  .row.win-bounce .cell { animation: bounce 0.6s ease; }
+  .row.win-bounce .cell:nth-child(1) { animation-delay: 0.00s; }
+  .row.win-bounce .cell:nth-child(2) { animation-delay: 0.10s; }
+  .row.win-bounce .cell:nth-child(3) { animation-delay: 0.20s; }
+  .row.win-bounce .cell:nth-child(4) { animation-delay: 0.30s; }
+  .row.win-bounce .cell:nth-child(5) { animation-delay: 0.40s; }
+  @keyframes bounce {
+    0%, 20%   { transform: translateY(0); }
+    40%       { transform: translateY(-26px); }
+    50%       { transform: translateY(5px); }
+    60%       { transform: translateY(-10px); }
+    80%, 100% { transform: translateY(0); }
+  }
+
+  #keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 auto;
+    max-width: 660px;
+  }
+  .kb-row {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+  }
+  .key {
+    flex: 1;
+    min-width: 0;
+    height: 62px;
+    padding: 0 6px;
+    border: none;
+    border-radius: 7px;
+    background: var(--key-bg);
+    color: var(--key-text);
+    font-weight: 700;
+    font-size: 22px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: background 0.12s, transform 0.05s;
+    font-family: inherit;
+    touch-action: manipulation;
+  }
+  .key.wide { flex: 1.6; font-size: 15px; }
+  .key:hover { background: var(--key-bg-hover); }
+  .key:active { transform: scale(0.96); }
+  .key.correct { background: var(--correct); color: var(--tile-text); }
+  .key.present { background: var(--present); color: var(--tile-text); }
+  .key.absent  { background: var(--absent);  color: var(--tile-text); }
+
+  /* Edge flowers (per-guess bloom) */
+  .edge-flower {
+    position: absolute;
+    transform: scale(0) rotate(-90deg);
+    animation: bloom 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    will-change: transform;
+    filter: drop-shadow(0 2px 3px rgba(120, 60, 110, 0.18));
+  }
+  @keyframes bloom {
+    0%   { transform: scale(0) rotate(-90deg); opacity: 0; }
+    40%  { opacity: 1; }
+    100% { transform: scale(1) rotate(var(--rot, 0deg)); opacity: 1; }
+  }
+  .edge-flower svg { width: 100%; height: 100%; display: block; }
+
+  /* Win overlay */
+  #win-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: none;
+    overflow: hidden;
+  }
+  #win-overlay.active { display: block; }
+
+  .win-flower {
+    position: absolute;
+    transform: scale(0);
+    will-change: transform;
+    filter: drop-shadow(0 4px 6px rgba(120, 60, 110, 0.25));
+    animation:
+      winGrow 0.7s var(--grow-delay, 0ms) cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
+      winShrink 0.6s var(--retract-delay, 2000ms) cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  }
+  .win-flower svg { width: 100%; height: 100%; display: block; }
+  @keyframes winGrow {
+    0%   { transform: scale(0) rotate(-90deg); }
+    100% { transform: scale(1) rotate(var(--rot, 0deg)); }
+  }
+  @keyframes winShrink {
+    0%   { transform: scale(1) rotate(var(--rot, 0deg)); }
+    100% { transform: scale(0) rotate(calc(var(--rot, 0deg) + 90deg)); }
+  }
+
+  .win-message {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    line-height: 1.35;
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity 0.7s ease, transform 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 11;
+    pointer-events: none;
+    padding: 0 16px;
+  }
+  .win-message.show { opacity: 1; transform: scale(1); }
+  .win-panel {
+    background: rgba(60, 24, 18, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 22px;
+    padding: 28px 38px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    max-width: calc(100vw - 32px);
+  }
+  .win-panel .line1 {
+    color: #ffd9b8;
+    font-family: 'Dancing Script', cursive;
+    font-size: clamp(40px, 8vw, 82px);
+    font-weight: 700;
+  }
+  .win-panel .line2 {
+    color: #ffb38a;
+    font-size: clamp(26px, 5vw, 52px);
+    letter-spacing: 6px;
+    margin-top: 6px;
+  }
+
+  .win-actions {
+    position: absolute;
+    left: 50%;
+    bottom: 11%;
+    transform: translateX(-50%) scale(0.9);
+    display: flex;
+    gap: 12px;
+    padding: 12px 16px;
+    background: rgba(60, 24, 18, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 999px;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    z-index: 12;
+    pointer-events: auto;
+  }
+  .win-actions.show { opacity: 1; transform: translateX(-50%) scale(1); }
+  .win-btn {
+    padding: 14px 28px;
+    background: linear-gradient(135deg, var(--accent-grad-1), var(--accent-grad-2));
+    color: white;
+    border: none;
+    border-radius: 999px;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    box-shadow: 0 8px 24px var(--accent-shadow);
+    font-family: inherit;
+    touch-action: manipulation;
+    transition: transform 0.1s, box-shadow 0.15s;
+  }
+  .win-btn:hover { box-shadow: 0 10px 30px var(--accent-shadow); }
+  .win-btn:active { transform: scale(0.96); }
+
+  /* ---- Modals ---- */
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+  }
+  .modal.active { display: block; }
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--modal-overlay);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .modal-card {
+    position: relative;
+    margin: 24px auto;
+    max-width: 640px;
+    width: calc(100% - 40px);
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    background: var(--modal-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--text);
+    border-radius: 18px;
+    padding: 30px 26px 24px;
+    box-shadow: 0 24px 70px var(--shadow);
+  }
+  .modal-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text);
+    opacity: 0.6;
+    border-radius: 50%;
+    touch-action: manipulation;
+  }
+  .modal-close:hover { opacity: 1; background: var(--icon-hover); }
+  .modal h2 {
+    margin: 0 0 18px;
+    text-align: center;
+    font-size: 22px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--title);
+    font-weight: 800;
+  }
+  .modal h3 {
+    margin: 18px 0 10px;
+    text-align: center;
+    font-size: 13px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text);
+    opacity: 0.75;
+    font-weight: 700;
+  }
+
+  /* Category picker */
+  #topics-grid { display: flex; flex-direction: column; gap: 10px; }
+  .cat-btn {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 16px 16px;
+    border: 2px solid var(--cell-border);
+    border-radius: 16px;
+    background: var(--cell-bg);
+    color: var(--text);
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    transition: border-color 0.12s, transform 0.08s, background 0.15s;
+  }
+  .cat-btn:hover { border-color: var(--title-2); }
+  .cat-btn:active { transform: scale(0.98); }
+  .cat-btn.active {
+    border-color: var(--title-2);
+    background: linear-gradient(135deg, rgba(255,126,95,0.16), rgba(245,158,11,0.16));
+  }
+  .cat-icon { font-size: 30px; line-height: 1; flex: 0 0 auto; }
+  .cat-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .cat-name { font-size: 17px; font-weight: 800; color: var(--title); }
+  .cat-prog { font-size: 13px; font-weight: 700; opacity: 0.8; }
+
+  /* Found words */
+  .found-section {
+    border: 1px solid var(--cell-border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .found-section.current { border-color: var(--title-2); }
+  .found-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  .found-count {
+    font-size: 14px;
+    color: var(--title);
+    background: var(--chip-bg);
+    padding: 3px 10px;
+    border-radius: 999px;
+    flex: 0 0 auto;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 5px 10px;
+    border-radius: 8px;
+  }
+  .chip.got { background: var(--correct); color: #fff; }
+  .chip.locked { background: var(--chip-bg); color: var(--subtitle); }
+
+  /* Stats */
+  .stats-numbers {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .stat { text-align: center; padding: 4px 2px; }
+  .stat-num { font-size: 32px; font-weight: 800; color: var(--text); line-height: 1.1; }
+  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; opacity: 0.7; margin-top: 4px; line-height: 1.2; }
+
+  #distribution {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 18px;
+  }
+  .dist-row {
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    gap: 8px;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .dist-bar {
+    background: var(--bar-bg);
+    height: 24px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 8px;
+    color: var(--text);
+    min-width: 26px;
+    font-size: 13px;
+    transition: width 0.5s ease, background 0.3s ease;
+  }
+  .dist-bar.highlight { background: var(--correct); color: var(--tile-text); }
+  .share-btn {
+    display: block;
+    margin: 4px auto 0;
+    padding: 13px 34px;
+    background: linear-gradient(135deg, var(--accent-grad-1), var(--accent-grad-2));
+    color: white;
+    border: none;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    font-family: inherit;
+    box-shadow: 0 6px 18px var(--accent-shadow);
+    transition: transform 0.1s, box-shadow 0.15s, opacity 0.15s;
+    touch-action: manipulation;
+  }
+  .share-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+  .share-btn:not(:disabled):hover { box-shadow: 0 8px 24px var(--accent-shadow); }
+  .share-btn:not(:disabled):active { transform: scale(0.97); }
+
+  /* Fallback for very old Android Chrome (< 88) without aspect-ratio support:
+     keep the board visible with an approximately-square, width-scaling cell. */
+  @supports not (aspect-ratio: 1 / 1) {
+    .cell { height: min(17vw, 84px); }
+  }
+
+  /* ---- Phone-first responsiveness ---- */
+  @media (max-width: 600px) {
+    body {
+      align-items: flex-start;
+      padding: calc(6px + env(safe-area-inset-top))
+               calc(8px + env(safe-area-inset-right))
+               calc(8px + env(safe-area-inset-bottom))
+               calc(8px + env(safe-area-inset-left));
+    }
+    .game { padding: 12px 11px 12px; border-radius: 18px; }
+    .topbar { gap: 6px; margin-bottom: 2px; }
+    .topbar h1 { flex-basis: 100%; order: -1; font-size: clamp(30px, 9vw, 44px); }
+    .pill-btn, .pill-ghost { padding: 8px 13px; font-size: 12.5px; gap: 6px; }
+    .icon-btn { width: 40px; height: 40px; }
+    /* Collapse the secondary buttons to icon-only so the action bar fits one
+       row; "New Game" keeps its label as the primary action. */
+    #topics-btn .btn-label, #found-btn .btn-label { display: none; }
+    #topics-btn, #found-btn { padding: 8px 11px; }
+    .subtitle { font-size: 12.5px; letter-spacing: 1.5px; margin: 2px 0 6px; }
+    #message { height: 20px; font-size: 15px; margin-bottom: 6px; }
+    /* Cap the board (off width and viewport height) so the keyboard stays
+       on-screen on common phones. */
+    #board { gap: 6px; margin-bottom: 10px; max-width: min(100%, 21.5rem, 58vh); }
+    .row { gap: 6px; }
+    #keyboard { gap: 7px; }
+    .kb-row { gap: 5px; }
+    .key { height: 52px; font-size: 19px; border-radius: 6px; }
+    .key.wide { font-size: 13px; }
+    .cat-icon { font-size: 26px; }
+    .cat-name { font-size: 16px; }
+  }
+  @media (max-width: 600px) and (max-height: 760px) {
+    #board { max-width: min(100%, 21.5rem, 52vh); }
+    .key { height: 46px; }
+  }
+  @media (max-width: 600px) and (max-height: 640px) {
+    #board { max-width: min(100%, 20rem, 48vh); }
+    .key { height: 42px; font-size: 17px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="flower-layer" id="flower-edge" aria-hidden="true"></div>
+
+  <main class="game">
+    <div class="topbar">
+      <button id="retry" type="button" class="pill-btn">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        New Game
+      </button>
+      <h1>Cat&rsquo;s Wordle</h1>
+      <div class="action-bar">
+        <button id="topics-btn" type="button" class="pill-btn" aria-label="Categories">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span class="btn-label">Categories</span>
+        </button>
+        <button id="found-btn" type="button" class="pill-ghost" aria-label="Found Words">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span class="btn-label">Found Words</span>
+        </button>
+        <button id="theme-toggle" type="button" class="icon-btn" aria-label="Toggle theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon-sun"  viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        </button>
+        <button id="stats-btn" type="button" class="icon-btn" aria-label="Statistics">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="16" y="9" width="4" height="11" rx="1"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <p class="subtitle" id="topic-label"></p>
+    <div id="message" aria-live="polite"></div>
+    <div id="board"></div>
+    <div id="keyboard"></div>
+  </main>
+
+  <div id="win-overlay" aria-hidden="true"></div>
+
+  <!-- Category picker modal -->
+  <div id="topics-modal" class="modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="topics-modal"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="topics-title">
+      <button type="button" class="modal-close" data-close="topics-modal" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <h2 id="topics-title">Choose a Category</h2>
+      <div id="topics-grid"></div>
+    </div>
+  </div>
+
+  <!-- Found words modal -->
+  <div id="found-modal" class="modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="found-modal"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="found-title">
+      <button type="button" class="modal-close" data-close="found-modal" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <h2 id="found-title">Found Words</h2>
+      <div id="found-grid"></div>
+    </div>
+  </div>
+
+  <!-- Stats modal -->
+  <div id="stats-modal" class="modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="stats-modal"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+      <button type="button" class="modal-close" data-close="stats-modal" aria-label="Close statistics">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <h2 id="stats-title">Statistics</h2>
+      <div class="stats-numbers">
+        <div class="stat"><div class="stat-num" id="stat-played">0</div><div class="stat-label">Played</div></div>
+        <div class="stat"><div class="stat-num" id="stat-winpct">0</div><div class="stat-label">Win&nbsp;%</div></div>
+        <div class="stat"><div class="stat-num" id="stat-cur">0</div><div class="stat-label">Current Streak</div></div>
+        <div class="stat"><div class="stat-num" id="stat-max">0</div><div class="stat-label">Max Streak</div></div>
+      </div>
+      <h3>Guess Distribution</h3>
+      <div id="distribution"></div>
+      <button id="share-btn" type="button" class="share-btn" disabled>Share</button>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ---------- Categories ----------
+    // Cosy plus three books. Each category has the SAME number of 5-letter
+    // answers. Book categories lean on characters, places, elements & themes
+    // (proper nouns welcome — they make the books recognisable).
+    const CATEGORIES = [
+      { id: 'cosy',  label: 'Cosy',                       icon: '🕯️' },
+      { id: 'phm',   label: 'Project Hail Mary',          icon: '🚀' },
+      { id: 'psalm', label: 'A Psalm for the Wild-Built', icon: '🍵' },
+      { id: 'bsu',   label: 'Boy Swallows Universe',      icon: '📖' }
+    ];
+
+    const WORDS = {
+      // Cosy: books, tea, plants, cats, dogs, candles, blankets & good vibes
+      cosy: ['BOOKS','NOVEL','STORY','CHAIR','COUCH','QUILT','SHAWL','SOCKS','FLAME','HONEY','SCONE','TOAST','CREAM','SUGAR','SPICE','LATTE','COCOA','PLAID','KITTY','PUPPY','PLANT','FERNS','BLOOM','COMFY'],
+      // Project Hail Mary (Andy Weir): Grace, Rocky, the Blip-A, astrophage…
+      phm: ['GRACE','ROCKY','RINGO','BLIPA','ASTRO','COMET','STARS','SOLAR','SPACE','ORBIT','LUNAR','VENUS','ALIEN','SPORE','PHAGE','CREWS','PROBE','EARTH','METAL','GASES','FUELS','SHIPS','SLEEP','COMAS'],
+      // A Psalm for the Wild-Built (Becky Chambers): tea monk Dex, the robot, Panga
+      psalm: ['MONKS','ROBOT','PANGA','WAGON','WILDS','WOODS','TREES','MOSSY','FERNS','RIVER','TRAIL','PATHS','GEARS','WIRES','METAL','SOLAR','HERBS','BREWS','STEEP','PEACE','QUIET','GROVE','BLOOM','OTTER'],
+      // Boy Swallows Universe (Trent Dalton): Eli, Tytus, Darra, Boggo Road…
+      bsu: ['TYTUS','FRANK','TEDDY','SPIES','BELLS','DARRA','BOGGO','GUARD','CRIME','GAOLS','PHONE','WALLS','BRICK','HOUSE','LIMBS','SCARS','QUIET','WORDS','MOONS','LUCKY','DRUGS','BLOOD','HEART','SLIMS']
+    };
+
+    const TOPIC_IDS = CATEGORIES.map(c => c.id);
+    const DEFAULT_TOPIC = 'cosy';
+    const MAX_GUESSES = 6;
+
+    function topicMeta(id) {
+      const cat = CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
+      return { id: cat.id, label: cat.label, icon: cat.icon };
+    }
+
+    // ---------- Valid 5-letter guess dictionary ----------
+    const VALID_GUESSES = new Set('ABOUT ABOVE ABUSE ACTOR ACUTE ADAPT ADMIT ADOPT ADULT AFTER AGAIN AGENT AGREE AHEAD ALARM ALBUM ALERT ALIKE ALIVE ALLOW ALONE ALONG ALOUD ALPHA ALTER AMBER AMONG ANGEL ANGER ANGLE ANGRY ANKLE ANZAC APART APPLE APPLY APRON AREAS ARENA ARGUE ARISE ARMED ARMOR ARRAY ARROW ASHES ASIDE ASKED ASSET ASTRO ATLAS AUNTS AVOID AWAIT AWAKE AWARD AWARE AWFUL BACON BADGE BADLY BAKER BASES BASIC BASIL BASIN BATCH BEACH BEADS BEARD BEAST BEGAN BEGIN BEING BELLS BELLY BELOW BENCH BERRY BIKES BILLS BIOME BIRDS BIRTH BLACK BLADE BLAME BLANK BLAST BLAZE BLEED BLEND BLESS BLIND BLINK BLIPA BLOCK BLOOD BLOOM BLOWN BLUES BLUSH BOARD BOAST BOATS BOGGO BONUS BOOKS BOOST BOOTH BOOTS BOUND BOWLS BOXES BRAIN BRAKE BRAND BRASS BRAVE BREAD BREAK BREED BREWS BRICK BRIDE BRIEF BRING BROAD BROKE BROOK BROOM BROWN BRUSH BUILD BUILT BULBS BULKY BUNCH BUNNY BURNS BURNT BURST BUSES CABIN CABLE CAKES CAMEL CAMPS CANAL CANDY CANOE CARDS CARGO CARRY CARVE CATCH CAUSE CEASE CHAIN CHAIR CHALK CHAMP CHAOS CHARM CHART CHASE CHEAP CHEAT CHECK CHEEK CHEER CHESS CHEST CHICK CHIEF CHILD CHILL CHINA CHIPS CHOIR CHORE CHOSE CIVIL CLAIM CLAMP CLANG CLANS CLASH CLASP CLASS CLAWS CLEAN CLEAR CLERK CLICK CLIFF CLIMB CLING CLIPS CLOAK CLOCK CLOSE CLOTH CLOUD CLOWN CLUBS COACH COAST COATS COBRA COCOA COINS COLOR COMAS COMET COMIC COMFY CORAL COUCH COUGH COULD COUNT COURT COVER CRABS CRACK CRAFT CRANE CRASH CRAWL CRAZY CREAM CREEK CREEP CREPT CREST CREWS CRIED CRIME CRISP CROPS CROSS CROWD CROWN CRUDE CRUEL CRUMB CRUSH CRUST CUBES CURLY CURVE CYCLE DAILY DAIRY DAISY DANCE DARED DARRA DARTS DATED DEALT DEATH DEBIT DEBTS DECAY DECKS DELAY DELTA DENSE DEPTH DESKS DEVIL DIARY DINER DIRTY DITCH DIVED DIZZY DODGE DOING DOLLS DONOR DOORS DOUBT DOUGH DOZEN DRAFT DRAIN DRAMA DRANK DRAWN DREAD DREAM DRESS DRIED DRIFT DRILL DRINK DRIVE DRONE DROPS DROVE DROWN DRUGS DRUMS DRYER DUNES DUSTY DWARF DWELL EAGLE EARLY EARTH EATEN EATER EDGES EIGHT ELBOW ELDER ELECT ELITE EMPTY ENDED ENEMY ENJOY ENTER ENTRY EQUAL ERODE ERROR EVENT EVERY EXACT EXAMS EXIST EXTRA FABLE FACES FACTS FADED FAILS FAINT FAIRY FAITH FALSE FANCY FANGS FARMS FATAL FAULT FAVOR FEAST FEEDS FEELS FENCE FERNS FETCH FEVER FEWER FIELD FIERY FIFTH FIFTY FIGHT FILES FILLS FILMS FINAL FINDS FIRED FIRST FISHY FIXED FLAGS FLAME FLASH FLASK FLEET FLESH FLICK FLIES FLING FLOAT FLOCK FLOOD FLOOR FLOUR FLOWS FLUID FLUNG FLUSH FLUTE FOAMS FOCUS FOLDS FOLLY FONTS FOODS FORCE FORGE FORKS FORMS FORTY FOUND FRAME FRANK FRAUD FREED FRESH FRIED FROGS FRONT FROST FROWN FRUIT FUDGE FUELS FULLY FUMES FUNNY FURRY FUZZY GAINS GAMES GAOLS GASES GATES GAZED GEARS GEESE GENES GHOST GIANT GIFTS GILLS GIRLS GIVEN GIVES GLADE GLAND GLASS GLEAM GLIDE GLOBE GLOOM GLORY GLOVE GLOWS GLUED GOALS GOATS GOING GOLDS GOODS GOOSE GORGE GRABS GRACE GRADE GRAIN GRAND GRANT GRAPE GRAPH GRASS GRAVE GRAVY GRAZE GREAT GREED GREEN GREET GRIEF GRILL GRIME GRIND GRINS GRIPS GROAN GROOM GROUP GROVE GROWL GROWN GROWS GUARD GUESS GUEST GUIDE GUILT GULLS HABIT HAIRY HANDS HANDY HAPPY HARDY HARSH HASTE HATCH HATED HAVEN HAVOC HAWKS HAZEL HEADS HEARD HEART HEATH HEAVY HEDGE HEELS HELLO HELPS HENCE HERBS HIDES HILLS HINGE HINTS HIRED HOBBY HOLDS HOLES HOLLY HOMES HONEY HOODS HOOKS HOPED HORNS HORSE HOSTS HOTEL HOUND HOURS HOUSE HOVER HUMAN HUMID HUMOR HURRY HURTS HUSKY HUTCH HYMNS ICILY ICING IDEAL IDEAS IDIOM IDIOT IGLOO IMAGE IMPLY INBOX INDEX INERT INFER INKED INLET INNER INPUT INTRO IRONS ISSUE ITEMS IVORY JEANS JELLY JERKY JEWEL JOINS JOINT JOKER JOLLY JUDGE JUICE JUICY JUMBO JUMPS KAYAK KEEPS KICKS KILLS KINDS KINGS KIOSK KITES KITTY KNACK KNEEL KNEES KNELT KNIFE KNITS KNOBS KNOCK KNOTS KNOWN KOALA LABEL LABOR LACED LADLE LAKES LAMPS LANCE LANDS LANES LARGE LARVA LASER LASTS LATER LATTE LAUGH LAYER LEADS LEAFY LEAKS LEAPS LEARN LEASE LEAST LEAVE LEDGE LEGAL LEMON LEMUR LEVEL LEVER LIGHT LIKED LIKEN LIMBS LIMES LIMIT LINED LINEN LINER LIONS LISTS LIVER LLAMA LOADS LOANS LOBBY LOCAL LOCKS LODGE LOFTY LOGIC LOOPS LOOSE LORDS LORRY LOSER LOTUS LOUSY LOVED LOVER LOWER LOYAL LUCKY LUNAR LUNCH LUNGS LURCH LYING LYRIC MACRO MADAM MAGIC MAGMA MAIDS MAJOR MAKER MALES MALLS MANGO MAPLE MARCH MARSH MASKS MATCH MATES MATHS MAYBE MAYOR MEALS MEANS MEANT MEATS MEDAL MEDIA MELON MERCY MERGE MERIT MERRY MESSY METAL METER METRO MICRO MIDST MIGHT MILES MILKY MILLS MIMIC MINDS MINED MINER MINES MINOR MINUS MIRTH MIXED MIXER MODEL MODEM MOIST MOLDS MONEY MONKS MONTH MOODS MOONS MOOSE MORAL MOSSY MOTOR MOTTO MOUND MOUNT MOURN MOUSE MOUTH MOVED MOVER MOVIE MOWED MUDDY MULES MUMMY MURAL MURKY MUSED MUSIC NAILS NAIVE NAKED NAMED NAMES NANNY NASAL NASTY NAVAL NAVEL NECKS NEEDS NEEDY NERVE NESTS NEVER NEWER NEWLY NICER NICHE NIECE NIGHT NINJA NINTH NOBLE NODES NOISE NOISY NOMAD NOOSE NORTH NOSED NOTCH NOTED NOTES NOUNS NOVEL NUDGE NURSE NUTTY NYLON NYMPH OASIS OBESE OCCUR OCEAN OFFER OFTEN OLDEN OLDER OLIVE OMEGA ONION ONSET OPENS OPERA OPTED ORBIT ORDER ORGAN OTTER OUGHT OUNCE OUTER OVALS OVENS OWING OWNED OWNER OXIDE OZONE PACED PACKS PAGES PAINS PAINT PAIRS PALMS PANDA PANEL PANGA PANTS PAPER PARKS PARTS PARTY PASTA PASTE PATCH PATHS PAUSE PAVED PEACE PEACH PEAKS PEARL PEARS PEDAL PEERS PENNY PERCH PERIL PESKY PETAL PHAGE PHASE PHONE PHOTO PIANO PICKS PIECE PIERS PIETY PILED PILOT PINCH PINES PIPES PITCH PIXEL PIZZA PLACE PLAID PLAIN PLANE PLANK PLANS PLANT PLATE PLAYS PLAZA PLEAD PLEAT PLOTS PLOWS PLUGS PLUMB PLUMP PLUMS POEMS POETS POINT POISE POKER POLAR POLES POLLS PONDS POOLS POPPY PORCH PORTS POSED POSTS POUCH POUND POURS POWER PRESS PRICE PRICK PRIDE PRINT PRIOR PRIZE PROBE PROOF PROPS PROUD PROVE PROWL PRUNE PULLS PULSE PUMPS PUNCH PUPIL PUPPY PURSE PUSHY QUACK QUAIL QUAKE QUART QUEEN QUERY QUEST QUEUE QUICK QUIET QUILL QUILT QUIPS QUITE QUOTA QUOTE RACES RADAR RADIO RAILS RAINS RAINY RAISE RALLY RANCH RANGE RANKS RAPID RARER RAVEN REACH REACT READS READY REALM REBEL REEFS REFER REIGN REINS RELAX RELAY REPLY RESET RESIN RESTS REUSE RHINO RHYME RIDER RIDGE RIFLE RIGHT RIGID RINGO RINSE RIOTS RIPEN RISEN RISKS RIVAL RIVER ROADS ROAST ROBES ROBIN ROBOT ROCKS ROCKY ROLES ROLLS ROMAN ROOFS ROOMS ROOTS ROPES ROSES ROUGH ROUND ROUTE ROVER ROYAL RUINS RULED RULER RULES RURAL RUSTY SADLY SAFER SAILS SAINT SALAD SALES SALON SALSA SALTS SALTY SANDY SAUCE SAUNA SAVED SAVES SCALD SCALE SCALP SCALY SCAMP SCANS SCARE SCARF SCARS SCARY SCENE SCENT SCOFF SCOLD SCONE SCOOP SCOPE SCORE SCORN SCOUT SCRAP SCREW SCRUB SEALS SEAMS SEATS SEEDS SEEKS SEEMS SELLS SENSE SERVE SEVEN SEWER SHADE SHADY SHAFT SHAKE SHAKY SHALL SHAME SHAPE SHARE SHARK SHARP SHAVE SHAWL SHEAR SHEDS SHEEP SHEER SHEET SHELF SHELL SHIFT SHINE SHINY SHIPS SHIRE SHIRT SHOCK SHOES SHOOK SHOOT SHOPS SHORE SHORT SHOTS SHOUT SHOVE SHOWN SHOWS SHRUB SHRUG SIDED SIEGE SIEVE SIGHT SIGNS SILKY SILLY SINCE SINEW SINGS SINKS SIREN SITES SIXTH SIXTY SIZED SKATE SKIES SKILL SKINS SKULL SKUNK SLABS SLACK SLAIN SLANG SLANT SLASH SLATE SLAVE SLEEK SLEEP SLEET SLEPT SLICE SLICK SLIDE SLIME SLIMS SLING SLIPS SLOPE SLOTH SLOTS SLOWS SLUMS SMALL SMART SMASH SMELL SMELT SMILE SMITH SMOCK SMOKE SMOKY SNACK SNAIL SNAKE SNAKY SNAPS SNARE SNEAK SNIFF SNORE SNORT SNOUT SNOWY SNUBS SOAKS SOAPY SOBER SOCKS SOGGY SOILS SOLAR SOLID SOLVE SONAR SONGS SONIC SORRY SORTS SOULS SOUND SOUPS SOUTH SPACE SPADE SPANK SPARE SPARK SPAWN SPEAK SPEAR SPECK SPEED SPELL SPEND SPENT SPICE SPICY SPIED SPIES SPIKE SPILL SPINE SPINS SPINY SPIRE SPITE SPLAT SPLIT SPOIL SPOKE SPOOF SPOOK SPOOL SPOON SPORE SPORT SPOTS SPOUT SPRAY SPREE SPRIG SPURS SPURT SQUAD SQUAT SQUID STACK STAFF STAGE STAIN STAIR STAKE STALE STALK STALL STAMP STAND STARE STARK STARS START STATE STAYS STEAK STEAL STEAM STEEL STEEP STEER STEMS STEPS STERN STICK STIFF STILL STING STINK STIRS STOCK STOIC STOLE STOMP STONE STONY STOOD STOOL STOOP STOPS STORE STORK STORM STORY STOUT STOVE STRAP STRAW STRAY STRIP STUCK STUDY STUFF STUMP STUNG STUNT STYLE SUAVE SUGAR SUITE SULKY SUNNY SUPER SURGE SWAMP SWARM SWEAR SWEAT SWEEP SWEET SWELL SWEPT SWIFT SWIMS SWINE SWING SWIRL SWISH SWOOP SWORD SWORE SWORN SYRUP TABLE TABOO TACKY TAFFY TAILS TAKEN TAKER TAKES TALES TALKS TALLY TAMED TANKS TAPED TAPES TARTS TASTE TAUNT TAXES TEACH TEAMS TEARS TEASE TEDDY TEETH TEMPO TENDS TENOR TENSE TENTH TENTS TERMS TESTS TEXTS THANK THEFT THEIR THEME THERE THESE THICK THIEF THIGH THING THINK THIRD THONG THORN THOSE THREE THREW THROB THROW THUMB THUMP TICKS TIDES TIGER TIGHT TILES TILTS TIMED TIMER TIMES TIMID TIPSY TIRED TITLE TOADS TOAST TODAY TOKEN TOMES TONAL TONER TONES TONIC TOOLS TOOTH TOPIC TORCH TOTAL TOTEM TOUCH TOUGH TOURS TOWED TOWER TOWNS TOXIC TOXIN TRACE TRACK TRACT TRADE TRAIL TRAIN TRAIT TRAMP TRAPS TRASH TREAD TREAT TREES TREND TRIAL TRIBE TRICK TRIED TRIES TRIPS TROLL TROOP TROUT TRUCE TRUCK TRULY TRUMP TRUNK TRUST TRUTH TUBES TULIP TUMMY TUNES TUNIC TURBO TURFS TURNS TUTOR TWEAK TWEED TWEET TWICE TWIGS TWINE TWINS TWIRL TWIST TYING TYPED TYPES TYTUS UDDER ULCER UNCLE UNDER UNDID UNDUE UNFIT UNION UNITE UNITS UNITY UNTIL UPPER UPSET URBAN URGED URGES USAGE USHER USING USUAL VAGUE VALET VALID VALOR VALUE VALVE VAPOR VAULT VEGAN VEINS VENOM VENUS VERBS VERSE VIALS VIDEO VIEWS VILLA VINYL VIOLA VIPER VIRAL VIRUS VISAS VISIT VITAL VIVID VOCAL VODKA VOGUE VOICE VOLTS VOTED VOTER VOTES VOUCH VOWEL WAGES WAGON WAIST WAITS WAKED WAKES WALKS WALLS WALTZ WANDS WANTS WARDS WARNS WARTS WASTE WATCH WATER WAVED WAVER WAVES WAXED WEARY WEAVE WEDGE WEEDS WEEKS WEIGH WEIRD WELLS WHALE WHARF WHEAT WHEEL WHERE WHICH WHILE WHINE WHIRL WHISK WHITE WHOLE WHOOP WHOSE WIDEN WIDER WIDOW WIDTH WIELD WILDS WILLS WINDS WINDY WINES WINGS WIPED WIPES WIRED WIRES WISER WITCH WITTY WIVES WOKEN WOMAN WOMEN WOODS WOODY WORDS WORLD WORMS WORRY WORSE WORST WORTH WOULD WOUND WOVEN WRAPS WRECK WRIST WRITE WRONG WROTE YACHT YARDS YARNS YAWNS YEARN YEARS YEAST YELLS YIELD YOLKS YOUNG YOURS YOUTH ZEBRA ZEROS ZESTY ZONAL ZONES'.split(' '));
+    // Make sure every answer word is always accepted as a guess.
+    TOPIC_IDS.forEach(id => WORDS[id].forEach(w => VALID_GUESSES.add(w)));
+
+    // ---------- Storage (degrades to in-memory if localStorage throws) ----------
+    const KEY = {
+      topic:   'catsWordle:topic',
+      current: 'catsWordle:current',
+      found:   'catsWordle:found',
+      stats:   'catsWordle:stats',
+      theme:   'catsWordle:theme'
+    };
+    function readStorage(k)  { try { return localStorage.getItem(k); } catch (_) { return null; } }
+    function writeStorage(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+    function removeStorage(k) { try { localStorage.removeItem(k); } catch (_) {} }
+    function readJSON(k, fallback) {
+      const raw = readStorage(k);
+      if (raw == null) return fallback;
+      try { return JSON.parse(raw); } catch (_) { return fallback; }
+    }
+
+    // ---------- Topic + answer selection ----------
+    function loadTopic() {
+      const t = readStorage(KEY.topic);
+      return (t && TOPIC_IDS.indexOf(t) !== -1) ? t : DEFAULT_TOPIC;
+    }
+    function saveTopic(t) { writeStorage(KEY.topic, t); }
+
+    function loadFound() {
+      const f = readJSON(KEY.found, {});
+      return (f && typeof f === 'object') ? f : {};
+    }
+    function saveFound(f) { writeStorage(KEY.found, JSON.stringify(f)); }
+    function foundFor(topic) {
+      const arr = loadFound()[topic];
+      return Array.isArray(arr) ? arr : [];
+    }
+    function markFound(topic, word) {
+      const f = loadFound();
+      if (!Array.isArray(f[topic])) f[topic] = [];
+      if (f[topic].indexOf(word) === -1) f[topic].push(word);
+      saveFound(f);
+    }
+
+    function loadCurrentAnswer() {
+      const c = readJSON(KEY.current, null);
+      if (c && c.topic === currentTopic && WORDS[currentTopic].indexOf(c.answer) !== -1) return c.answer;
+      return null;
+    }
+    function saveCurrentAnswer(w) { writeStorage(KEY.current, JSON.stringify({ topic: currentTopic, answer: w })); }
+    function clearCurrentAnswer() { removeStorage(KEY.current); }
+
+    function pickAnswer() {
+      const saved = loadCurrentAnswer();
+      if (saved) return saved;
+      const found = foundFor(currentTopic);
+      let pool = WORDS[currentTopic].filter(w => found.indexOf(w) === -1);
+      if (pool.length === 0) pool = WORDS[currentTopic].slice(); // all found -> replay whole set
+      const w = pool[Math.floor(Math.random() * pool.length)];
+      saveCurrentAnswer(w);
+      return w;
+    }
+
+    // ---------- Stats ----------
+    function defaultStats() {
+      return { played: 0, won: 0, currentStreak: 0, maxStreak: 0, distribution: [0,0,0,0,0,0], lastWinRow: -1 };
+    }
+    function loadStats() {
+      const s = readJSON(KEY.stats, null);
+      if (!s || typeof s !== 'object') return defaultStats();
+      const out = defaultStats();
+      ['played','won','currentStreak','maxStreak','lastWinRow'].forEach(k => {
+        if (typeof s[k] === 'number') out[k] = s[k];
+      });
+      if (Array.isArray(s.distribution) && s.distribution.length === 6) {
+        out.distribution = s.distribution.map(n => typeof n === 'number' ? n : 0);
+      }
+      return out;
+    }
+    function saveStats(s) { writeStorage(KEY.stats, JSON.stringify(s)); }
+    function recordWin(rowIndex) {
+      const s = loadStats();
+      s.played++; s.won++; s.currentStreak++;
+      if (s.currentStreak > s.maxStreak) s.maxStreak = s.currentStreak;
+      s.distribution[rowIndex]++;
+      s.lastWinRow = rowIndex;
+      saveStats(s);
+      return s;
+    }
+    function recordLoss() {
+      const s = loadStats();
+      s.played++; s.currentStreak = 0; s.lastWinRow = -1;
+      saveStats(s);
+      return s;
+    }
+
+    // ---------- Theme ----------
+    function loadTheme() {
+      const t = readStorage(KEY.theme);
+      if (t === 'light' || t === 'dark') return t;
+      return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    function applyTheme(t) {
+      document.documentElement.dataset.theme = t;
+      const btn = document.getElementById('theme-toggle');
+      if (btn) btn.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+    function setTheme(t) { writeStorage(KEY.theme, t); applyTheme(t); }
+    applyTheme(loadTheme());
+
+    // ---------- Share ----------
+    let lastShareText = null;
+    function buildShareText(rows, won) {
+      const map = { correct: '🟩', present: '🟨', absent: '⬜' };
+      const grid = rows.map(r => r.map(s => map[s] || '⬜').join('')).join('\n');
+      const score = won ? rows.length : 'X';
+      const t = topicMeta(currentTopic);
+      return 'Cat’s Wordle\n' + t.label + '  ' + score + '/' + MAX_GUESSES + '\n\n' + grid;
+    }
+    async function share() {
+      if (!lastShareText) return;
+      try {
+        if (navigator.share) { await navigator.share({ text: lastShareText }); return; }
+      } catch (_) { /* cancelled - try clipboard */ }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(lastShareText);
+          showMessage('Copied!');
+          return;
+        }
+      } catch (_) { /* fall through */ }
+      const ta = document.createElement('textarea');
+      ta.value = lastShareText;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.setAttribute('readonly', '');
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showMessage('Copied!'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    // ---------- SVG flower factories ----------
+    const lilacSVG = () => `
+      <svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <path d="M30 58 Q27 42 30 22" stroke="#3f6d3f" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <ellipse cx="22" cy="40" rx="7" ry="3.2" fill="#558a55" transform="rotate(-30 22 40)"/>
+        <ellipse cx="38" cy="44" rx="7" ry="3.2" fill="#558a55" transform="rotate(30 38 44)"/>
+        <g>
+          <circle cx="22" cy="22" r="3.6" fill="#a87cd6"/>
+          <circle cx="30" cy="14" r="3.6" fill="#b884e0"/>
+          <circle cx="38" cy="22" r="3.6" fill="#a87cd6"/>
+          <circle cx="26" cy="29" r="3.6" fill="#b884e0"/>
+          <circle cx="34" cy="29" r="3.6" fill="#9d6cc7"/>
+          <circle cx="30" cy="22" r="3.2" fill="#c89be8"/>
+          <circle cx="22" cy="22" r="1" fill="#fff8fb"/>
+          <circle cx="30" cy="14" r="1" fill="#fff8fb"/>
+          <circle cx="38" cy="22" r="1" fill="#fff8fb"/>
+          <circle cx="26" cy="29" r="1" fill="#fff8fb"/>
+          <circle cx="34" cy="29" r="1" fill="#fff8fb"/>
+          <circle cx="30" cy="22" r="1" fill="#fff8fb"/>
+        </g>
+      </svg>`;
+
+    const roseSVG = () => `
+      <svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <path d="M30 58 L30 38" stroke="#3f6d3f" stroke-width="2" stroke-linecap="round"/>
+        <ellipse cx="20" cy="48" rx="6.5" ry="3.2" fill="#558a55" transform="rotate(-30 20 48)"/>
+        <ellipse cx="40" cy="44" rx="6.5" ry="3.2" fill="#5c945c" transform="rotate(30 40 44)"/>
+        <circle cx="30" cy="26" r="14" fill="#ffb27a"/>
+        <circle cx="30" cy="26" r="11" fill="#ff9460"/>
+        <circle cx="30" cy="26" r="8"  fill="#ff7e5f"/>
+        <circle cx="30" cy="26" r="5"  fill="#e8556a"/>
+        <path d="M27 26 Q30 22 33 26 Q30 30 27 26 Z" fill="#ffe6cf"/>
+        <path d="M30 14 Q34 18 30 26 Q26 18 30 14 Z" fill="#ffd9b8" opacity="0.7"/>
+      </svg>`;
+
+    const wreathSVG = () => `
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="50" cy="50" r="32" fill="none" stroke="#4a7a4a" stroke-width="7"/>
+        <circle cx="50" cy="50" r="32" fill="none" stroke="#6aa66a" stroke-width="3" stroke-dasharray="3 6"/>
+        <circle cx="50" cy="18" r="7" fill="#ff7e5f"/><circle cx="50" cy="18" r="3" fill="#ffe6cf"/>
+        <circle cx="82" cy="50" r="7" fill="#f59e0b"/><circle cx="82" cy="50" r="3" fill="#fff0d6"/>
+        <circle cx="50" cy="82" r="7" fill="#ff7e5f"/><circle cx="50" cy="82" r="3" fill="#ffe6cf"/>
+        <circle cx="18" cy="50" r="7" fill="#f59e0b"/><circle cx="18" cy="50" r="3" fill="#fff0d6"/>
+        <circle cx="73" cy="27" r="5" fill="#ff9460"/>
+        <circle cx="73" cy="73" r="5" fill="#ffba5a"/>
+        <circle cx="27" cy="73" r="5" fill="#ff9460"/>
+        <circle cx="27" cy="27" r="5" fill="#ffba5a"/>
+      </svg>`;
+
+    const garlandSVG = () => `
+      <svg viewBox="0 0 200 80" xmlns="http://www.w3.org/2000/svg">
+        <path d="M5 15 Q100 78 195 15" stroke="#4a7a4a" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <ellipse cx="50" cy="42" rx="9" ry="4" fill="#558a55"/>
+        <ellipse cx="100" cy="58" rx="9" ry="4" fill="#558a55"/>
+        <ellipse cx="150" cy="42" rx="9" ry="4" fill="#558a55"/>
+        <circle cx="35" cy="30" r="8" fill="#ff9460"/><circle cx="35" cy="30" r="3" fill="#ffe6cf"/>
+        <circle cx="70" cy="50" r="8" fill="#f59e0b"/><circle cx="70" cy="50" r="3" fill="#fff0d6"/>
+        <circle cx="100" cy="60" r="9" fill="#ff7e5f"/><circle cx="100" cy="60" r="3" fill="#ffe6cf"/>
+        <circle cx="130" cy="50" r="8" fill="#f59e0b"/><circle cx="130" cy="50" r="3" fill="#fff0d6"/>
+        <circle cx="165" cy="30" r="8" fill="#ff9460"/><circle cx="165" cy="30" r="3" fill="#ffe6cf"/>
+      </svg>`;
+
+    // ---------- DOM refs ----------
+    const board       = document.getElementById('board');
+    const keyboard    = document.getElementById('keyboard');
+    const messageEl   = document.getElementById('message');
+    const flowerLayer = document.getElementById('flower-edge');
+    const winOverlay  = document.getElementById('win-overlay');
+    const topicLabel  = document.getElementById('topic-label');
+    const retryBtn    = document.getElementById('retry');
+    const themeBtn    = document.getElementById('theme-toggle');
+    const statsBtn    = document.getElementById('stats-btn');
+    const topicsBtn   = document.getElementById('topics-btn');
+    const foundBtn    = document.getElementById('found-btn');
+    const shareBtn    = document.getElementById('share-btn');
+    const topicsModal = document.getElementById('topics-modal');
+    const foundModal  = document.getElementById('found-modal');
+    const statsModal  = document.getElementById('stats-modal');
+
+    // ---------- Game state ----------
+    let currentTopic = loadTopic();
+    let currentRow = 0;
+    let currentGuess = '';
+    let gameOver = false;
+    let isSubmitting = false;
+    let ANSWER = '';
+    const submittedRows = [];
+
+    // ---------- Build UI ----------
+    function buildBoard() {
+      board.innerHTML = '';
+      for (let r = 0; r < MAX_GUESSES; r++) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.id = 'row-' + r;
+        for (let c = 0; c < ANSWER.length; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.id = 'cell-' + r + '-' + c;
+          row.appendChild(cell);
+        }
+        board.appendChild(row);
+      }
+    }
+
+    function buildKeyboard() {
+      keyboard.innerHTML = '';
+      const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+      rows.forEach((rowStr, i) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'kb-row';
+        if (i === 2) rowEl.appendChild(makeKey('ENTER', 'wide'));
+        for (const ch of rowStr) rowEl.appendChild(makeKey(ch));
+        if (i === 2) rowEl.appendChild(makeKey('BACK', 'wide'));
+        keyboard.appendChild(rowEl);
+      });
+    }
+
+    function makeKey(label, extra) {
+      const k = document.createElement('button');
+      k.type = 'button';
+      k.className = ('key ' + (extra || '')).trim();
+      k.dataset.key = label;
+      k.textContent = label === 'BACK' ? '⌫' : label;
+      k.addEventListener('click', (e) => { e.preventDefault(); k.blur(); handleKey(label); });
+      return k;
+    }
+
+    function updateTopicLabel() {
+      topicLabel.textContent = topicMeta(currentTopic).label;
+    }
+
+    // ---------- Input ----------
+    function handleKey(key) {
+      if (gameOver || isSubmitting) return;
+      if (key === 'ENTER') return submitGuess();
+      if (key === 'BACK') {
+        if (currentGuess.length > 0) {
+          currentGuess = currentGuess.slice(0, -1);
+          updateRow();
+        }
+        return;
+      }
+      if (/^[A-Z]$/.test(key) && currentGuess.length < ANSWER.length) {
+        currentGuess += key;
+        updateRow();
+      }
+    }
+
+    function updateRow() {
+      for (let c = 0; c < ANSWER.length; c++) {
+        const cell = document.getElementById('cell-' + currentRow + '-' + c);
+        const ch = currentGuess[c] || '';
+        const had = cell.textContent;
+        cell.textContent = ch;
+        if (ch && !had) cell.classList.add('filled');
+        if (!ch) cell.classList.remove('filled');
+      }
+    }
+
+    function showMessage(msg, ms) {
+      ms = ms || 1400;
+      messageEl.textContent = msg;
+      clearTimeout(messageEl._t);
+      messageEl._t = setTimeout(() => { messageEl.textContent = ''; }, ms);
+    }
+
+    function shakeRow(r) {
+      const row = document.getElementById('row-' + r);
+      row.classList.remove('shake');
+      void row.offsetWidth;
+      row.classList.add('shake');
+      setTimeout(() => row.classList.remove('shake'), 500);
+    }
+
+    // ---------- Wordle scoring (with proper duplicate handling) ----------
+    function scoreGuess(guess, answer) {
+      const result = new Array(answer.length).fill('absent');
+      const rem = answer.split('');
+      for (let i = 0; i < guess.length; i++) {
+        if (guess[i] === rem[i]) { result[i] = 'correct'; rem[i] = null; }
+      }
+      for (let i = 0; i < guess.length; i++) {
+        if (result[i] === 'correct') continue;
+        const idx = rem.indexOf(guess[i]);
+        if (idx >= 0) { result[i] = 'present'; rem[idx] = null; }
+      }
+      return result;
+    }
+
+    // ---------- Submit ----------
+    function submitGuess() {
+      if (currentGuess.length !== ANSWER.length) {
+        shakeRow(currentRow);
+        showMessage('Need ' + ANSWER.length + ' letters');
+        return;
+      }
+      if (!VALID_GUESSES.has(currentGuess)) {
+        shakeRow(currentRow);
+        showMessage('Not in word list');
+        return;
+      }
+      isSubmitting = true;
+      const result = scoreGuess(currentGuess, ANSWER);
+      submittedRows.push(result.slice());
+      const flipDur = 500;
+      const flipStagger = 240;
+
+      for (let c = 0; c < ANSWER.length; c++) {
+        const cell = document.getElementById('cell-' + currentRow + '-' + c);
+        const status = result[c];
+        ((cell, status, c) => {
+          setTimeout(() => {
+            cell.classList.add('flip');
+            setTimeout(() => { cell.classList.add(status); }, flipDur / 2);
+          }, c * flipStagger);
+        })(cell, status, c);
+      }
+
+      const order = { absent: 0, present: 1, correct: 2 };
+      for (let c = 0; c < ANSWER.length; c++) {
+        const ch = currentGuess[c];
+        const k = document.querySelector('.key[data-key="' + ch + '"]');
+        if (!k) continue;
+        const cur = k.dataset.status;
+        if (!cur || order[result[c]] > order[cur]) {
+          ((k, status, c) => {
+            setTimeout(() => {
+              k.classList.remove('absent', 'present', 'correct');
+              k.classList.add(status);
+              k.dataset.status = status;
+            }, c * flipStagger + flipDur / 2);
+          })(k, result[c], c);
+        }
+      }
+
+      growEdgeFlowers();
+
+      const totalDur = (ANSWER.length - 1) * flipStagger + flipDur + 200;
+      const won = currentGuess === ANSWER;
+      const submittedRow = currentRow;
+
+      setTimeout(() => {
+        isSubmitting = false;
+        if (won) {
+          gameOver = true;
+          markFound(currentTopic, ANSWER);
+          clearCurrentAnswer();
+          recordWin(submittedRow);
+          lastShareText = buildShareText(submittedRows, true);
+          shareBtn.disabled = false;
+          const row = document.getElementById('row-' + submittedRow);
+          row.classList.add('win-bounce');
+          setTimeout(triggerWin, 700);
+        } else {
+          currentRow++;
+          currentGuess = '';
+          if (currentRow >= MAX_GUESSES) {
+            gameOver = true;
+            clearCurrentAnswer();
+            recordLoss();
+            lastShareText = buildShareText(submittedRows, false);
+            shareBtn.disabled = false;
+            showMessage('The word was ' + ANSWER, 8000);
+          }
+        }
+      }, totalDur);
+    }
+
+    // ---------- Edge flowers (per-guess) ----------
+    function growEdgeFlowers() {
+      const w = window.innerWidth, h = window.innerHeight;
+      const count = 11;
+      for (let i = 0; i < count; i++) {
+        const f = document.createElement('div');
+        f.className = 'edge-flower';
+        f.innerHTML = Math.random() < 0.55 ? lilacSVG() : roseSVG();
+
+        const side = Math.floor(Math.random() * 4);
+        const along = Math.random();
+        const depth = Math.random() * 0.14;
+        let x, y;
+        if (side === 0)      { x = along * w; y = depth * h; }
+        else if (side === 1) { x = (1 - depth) * w; y = along * h; }
+        else if (side === 2) { x = along * w; y = (1 - depth) * h; }
+        else                 { x = depth * w; y = along * h; }
+
+        const size = 60 + Math.random() * 44;
+        f.style.left = (x - size / 2) + 'px';
+        f.style.top  = (y - size / 2) + 'px';
+        f.style.width  = size + 'px';
+        f.style.height = size + 'px';
+        f.style.setProperty('--rot', (Math.random() * 60 - 30) + 'deg');
+        f.style.animationDelay = (Math.random() * 0.5) + 's';
+        flowerLayer.appendChild(f);
+      }
+    }
+
+    // ---------- Win sequence ----------
+    function triggerWin() {
+      winOverlay.innerHTML = '';
+      winOverlay.classList.add('active');
+
+      const w = window.innerWidth, h = window.innerHeight;
+      const cellSize = 96;
+      const cols = Math.ceil(w / cellSize) + 1;
+      const rows = Math.ceil(h / cellSize) + 1;
+      const cx = w / 2, cy = h / 2;
+      const maxDist = Math.hypot(w / 2, h / 2);
+
+      const GROW_MAX = 700;
+      const HOLD = 700;
+      const GROW_ANIM = 700;
+      const RETRACT_SPREAD = 700;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const f = document.createElement('div');
+          f.className = 'win-flower';
+          const t = Math.random();
+          let svg;
+          if      (t < 0.32) svg = lilacSVG();
+          else if (t < 0.62) svg = roseSVG();
+          else if (t < 0.84) svg = wreathSVG();
+          else               svg = garlandSVG();
+          f.innerHTML = svg;
+
+          const jitter = cellSize * 0.55;
+          const x = c * cellSize + (Math.random() - 0.5) * jitter;
+          const y = r * cellSize + (Math.random() - 0.5) * jitter;
+          const size = cellSize * (0.95 + Math.random() * 0.55);
+          f.style.left = (x - size / 2) + 'px';
+          f.style.top  = (y - size / 2) + 'px';
+          f.style.width  = size + 'px';
+          f.style.height = size + 'px';
+
+          const dist = Math.hypot(x - cx, y - cy);
+          const tn = Math.min(1, dist / maxDist);
+          const growDelay = (1 - tn) * GROW_MAX + Math.random() * 150;
+          const retractStart = GROW_MAX + GROW_ANIM + HOLD;
+          const retractDelay = retractStart + tn * RETRACT_SPREAD + Math.random() * 150;
+
+          f.style.setProperty('--rot', (Math.random() * 80 - 40) + 'deg');
+          f.style.setProperty('--grow-delay', growDelay + 'ms');
+          f.style.setProperty('--retract-delay', retractDelay + 'ms');
+          winOverlay.appendChild(f);
+        }
+      }
+
+      const msg = document.createElement('div');
+      msg.className = 'win-message';
+      msg.innerHTML =
+        '<div class="win-panel">' +
+          '<div class="line1">Well done!</div>' +
+          '<div class="line2">' + ANSWER + '</div>' +
+        '</div>';
+      winOverlay.appendChild(msg);
+
+      const actions = document.createElement('div');
+      actions.className = 'win-actions';
+
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'win-btn';
+      next.textContent = 'Next Word';
+      next.addEventListener('click', () => reset());
+
+      const winShare = document.createElement('button');
+      winShare.type = 'button';
+      winShare.className = 'win-btn';
+      winShare.textContent = 'Share';
+      winShare.addEventListener('click', share);
+
+      actions.appendChild(next);
+      actions.appendChild(winShare);
+      winOverlay.appendChild(actions);
+
+      const retractStart = GROW_MAX + GROW_ANIM + HOLD;
+      setTimeout(() => msg.classList.add('show'), retractStart + 100);
+      setTimeout(() => actions.classList.add('show'), retractStart + 800);
+    }
+
+    // ---------- Reset / new game ----------
+    function reset() {
+      submittedRows.length = 0;
+      ANSWER = pickAnswer();
+      currentRow = 0;
+      currentGuess = '';
+      gameOver = false;
+      isSubmitting = false;
+      flowerLayer.innerHTML = '';
+      winOverlay.classList.remove('active');
+      winOverlay.innerHTML = '';
+      messageEl.textContent = '';
+      updateTopicLabel();
+      buildBoard();
+      buildKeyboard();
+    }
+
+    function setTopic(topic) {
+      if (TOPIC_IDS.indexOf(topic) === -1) return;
+      currentTopic = topic;
+      saveTopic(topic);
+      clearCurrentAnswer();
+      reset();
+    }
+
+    // ---------- Category picker ----------
+    function renderTopics() {
+      const wrap = document.getElementById('topics-grid');
+      wrap.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const found = foundFor(cat.id).length;
+        const total = WORDS[cat.id].length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cat-btn' + (cat.id === currentTopic ? ' active' : '');
+        btn.innerHTML =
+          '<span class="cat-icon">' + cat.icon + '</span>' +
+          '<span class="cat-text">' +
+            '<span class="cat-name">' + cat.label + '</span>' +
+            '<span class="cat-prog">' + found + '/' + total + ' found</span>' +
+          '</span>';
+        btn.addEventListener('click', () => { setTopic(cat.id); closeModal(topicsModal); });
+        wrap.appendChild(btn);
+      });
+    }
+
+    // ---------- Found words ----------
+    function renderFound() {
+      const wrap = document.getElementById('found-grid');
+      wrap.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const list = foundFor(cat.id);
+        const total = WORDS[cat.id].length;
+        const sec = document.createElement('div');
+        sec.className = 'found-section' + (cat.id === currentTopic ? ' current' : '');
+
+        const head = document.createElement('div');
+        head.className = 'found-head';
+        head.innerHTML =
+          '<span>' + cat.icon + ' ' + cat.label + '</span>' +
+          '<span class="found-count">' + list.length + '/' + total + '</span>';
+        sec.appendChild(head);
+
+        const chips = document.createElement('div');
+        chips.className = 'chips';
+        WORDS[cat.id].forEach(w => {
+          const got = list.indexOf(w) !== -1;
+          const chip = document.createElement('span');
+          chip.className = 'chip ' + (got ? 'got' : 'locked');
+          chip.textContent = got ? w : '•••••';
+          chips.appendChild(chip);
+        });
+        sec.appendChild(chips);
+        wrap.appendChild(sec);
+      });
+    }
+
+    // ---------- Stats ----------
+    function renderStats() {
+      const s = loadStats();
+      const winPct = s.played > 0 ? Math.round((s.won / s.played) * 100) : 0;
+      document.getElementById('stat-played').textContent = s.played;
+      document.getElementById('stat-winpct').textContent = winPct;
+      document.getElementById('stat-cur').textContent    = s.currentStreak;
+      document.getElementById('stat-max').textContent    = s.maxStreak;
+
+      const distEl = document.getElementById('distribution');
+      distEl.innerHTML = '';
+      const max = Math.max(1, ...s.distribution);
+      for (let i = 0; i < 6; i++) {
+        const row = document.createElement('div');
+        row.className = 'dist-row';
+        const label = document.createElement('div');
+        label.textContent = String(i + 1);
+        const bar = document.createElement('div');
+        bar.className = 'dist-bar' + (i === s.lastWinRow ? ' highlight' : '');
+        const count = s.distribution[i];
+        bar.style.width = Math.max(8, (count / max) * 100) + '%';
+        bar.textContent = String(count);
+        row.appendChild(label);
+        row.appendChild(bar);
+        distEl.appendChild(row);
+      }
+      shareBtn.disabled = !lastShareText;
+    }
+
+    // ---------- Modal helpers ----------
+    function openModal(modal)  { modal.classList.add('active'); modal.setAttribute('aria-hidden', 'false'); }
+    function closeModal(modal) { modal.classList.remove('active'); modal.setAttribute('aria-hidden', 'true'); }
+    function anyModalOpen() { return topicsModal.classList.contains('active') || foundModal.classList.contains('active') || statsModal.classList.contains('active'); }
+
+    // ---------- Wiring ----------
+    retryBtn.addEventListener('click', () => { retryBtn.blur(); clearCurrentAnswer(); reset(); });
+    themeBtn.addEventListener('click', () => { themeBtn.blur(); setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); });
+    topicsBtn.addEventListener('click', () => { topicsBtn.blur(); renderTopics(); openModal(topicsModal); });
+    foundBtn.addEventListener('click',  () => { foundBtn.blur(); renderFound(); openModal(foundModal); });
+    statsBtn.addEventListener('click',  () => { statsBtn.blur(); renderStats(); openModal(statsModal); });
+    shareBtn.addEventListener('click',  share);
+
+    document.querySelectorAll('[data-close]').forEach(el => {
+      el.addEventListener('click', () => closeModal(document.getElementById(el.dataset.close)));
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (anyModalOpen()) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          [topicsModal, foundModal, statsModal].forEach(m => closeModal(m));
+        }
+        return;
+      }
+      if (e.key === 'Enter')     { e.preventDefault(); return handleKey('ENTER'); }
+      if (e.key === 'Backspace') { e.preventDefault(); return handleKey('BACK'); }
+      const k = (e.key || '').toUpperCase();
+      if (/^[A-Z]$/.test(k)) handleKey(k);
+    });
+
+    reset();
+  })();
+  </script>
+</body>
+</html>
